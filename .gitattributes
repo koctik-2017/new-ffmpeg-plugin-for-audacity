@@ -1,0 +1,5 @@
+# Скрипты для bash обязательно с LF, иначе bash падает на "\r"
+*.sh  text eol=lf
+# Батники с CRLF
+*.bat text eol=crlf
+*.md  text
