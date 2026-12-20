@@ -1,6 +1,6 @@
 # Минимальная сборка FFmpeg для Audacity (MSVC, Windows)
 
-Инструкция и скрипты для сборки из исходников трёх DLL FFmpeg: `avutil`, `avcodec`, `avformat`.
+Инструкция и скрипты для сборки из исходников четырёх DLL FFmpeg: `avutil`, `swresample`, `avcodec`, `avformat`.
 Такой набор нужен Audacity, чтобы импортировать и экспортировать аудио в форматах, которых нет в самой программе (например, AAC/M4A, AC3, WMA), и доставать звук из контейнеров (mp4, mkv, mka).
 
 Сборка получается компактной и самодостаточной: каждая DLL зависит только от соседних библиотек FFmpeg и системных библиотек Windows. Никаких `libwinpthread`, `zlib1`, `libbz2`, `libiconv` и других сторонних DLL рядом с ними держать не нужно.
@@ -9,21 +9,20 @@
 
 ## Что получится
 
-| Версия FFmpeg | avutil | avcodec | avformat |
-|---|---|---|---|
-| 8.1 | `avutil-60.dll` | `avcodec-62.dll` | `avformat-62.dll` |
-| 9.0, 9.1 | `avutil-61.dll` | `avcodec-63.dll` | `avformat-63.dll` |
+| Версия FFmpeg | avutil | swresample | avcodec | avformat |
+|---|---|---|---|---|
+| 8.1 | `avutil-60.dll` | `swresample-6.dll` | `avcodec-62.dll` | `avformat-62.dll` |
+| 9.0, 9.1 | `avutil-61.dll` | `swresample-7.dll` | `avcodec-63.dll` | `avformat-63.dll` |
 
 Audacity должна поддерживать ту версию FFmpeg, которую вы собираете (поддержка FFmpeg 9 появилась в alpha-версии Audacity).
 
 ### Что входит в сборку
 Проверено командой `./configure` на `n9.1` с флагами из скрипта:
-- Декодеры: AAC, MP2, MP3, AC3, E-AC3, ALAC, FLAC, Vorbis, WMA v2, PCM и другие встроенные.
+- Декодеры: AAC, MP2, MP3, AC3, E-AC3, ALAC, FLAC, Vorbis, Opus, WMA v2, PCM и другие встроенные. Opus декодируется нативным декодером FFmpeg (по исходникам он поддерживает и многоканальные дорожки до 8 каналов), поэтому в комплект входит `swresample`.
 - Демультиплексоры: MP4/MOV, Matroska (mkv, mka), сырой AAC (ADTS) и другие встроенные.
 - Лицензия сборки: **LGPL 2.1 или новее** (без `--enable-gpl` и `--enable-nonfree`, без сторонних кодеков).
 
 ### Ограничения
-- **Opus не декодируется.** Нативный декодер Opus в FFmpeg зависит от `swresample`, поэтому вместе с `--disable-swresample` он автоматически отключается (в `config_components.h` `CONFIG_OPUS_DECODER` равен 0). Для Opus потребовалась бы сборка с `--enable-libopus` и библиотекой libopus под MSVC, в этот репозиторий это не входит.
 - Из-за `--disable-zlib` не читаются редкие файлы со сжатыми через zlib служебными данными (например, часть метаданных в MP4 или сжатые дорожки в MKV).
 - Сетевые протоколы (http и другие) не отключались, поэтому `avformat` по-прежнему импортирует `WS2_32.dll`, `Secur32.dll`, `CRYPT32.dll`, `ncrypt.dll`, `bcrypt.dll`. Это системные библиотеки Windows.
 - Ассемблерные оптимизации частично отключены (подробности ниже), для аудио это почти не влияет на скорость.
@@ -35,7 +34,7 @@ Audacity должна поддерживать ту версию FFmpeg, кот�
 - **Visual Studio** (Community подойдёт) с рабочей нагрузкой **«Разработка классических приложений на C++»**:
   - Средства сборки MSVC для x64/x86;
   - Пакет SDK для Windows 10/11;
-  - для arm64 дополнительно: «MSVC Build Tools для ARM64/ARM64EC» (той же версии, что и x64/x86).
+  - для arm64 дополнительно: «Средства сборки MSVC для ARM64/ARM64EC (последняя версия)» (вкладка «Отдельные компоненты» в Visual Studio Installer). После обновления Visual Studio проверьте, что этот компонент есть и для новой версии MSVC (см. «Частые проблемы»).
 
   Остальные компоненты (ATL, MFC, профилирование, CMake, IntelliCode, vcpkg, AddressSanitizer, JIT-отладчик, Copilot, тестовые адаптеры) для сборки не нужны, их можно снять.
 - Свободного места нужно немного: исходники FFmpeg и сборка занимают ориентировочно 1–2 ГБ.
@@ -111,13 +110,13 @@ git describe --tags      # должно вывести n9.1
 
 ## Проверка результата
 
-В папке `bin` должны лежать три файла (для 9.x: `avutil-61.dll`, `avcodec-63.dll`, `avformat-63.dll`).
+В папке `bin` должны лежать четыре файла (для 9.x: `avutil-61.dll`, `swresample-7.dll`, `avcodec-63.dll`, `avformat-63.dll`).
 
 Зависимости (для x64 и x86):
 ```bash
 objdump -p avcodec-63.dll | grep "DLL Name"
 ```
-Допустимы только `avutil-*.dll` и системные библиотеки Windows (`KERNEL32.dll`, `msvcrt.dll`, `ole32.dll`, `USER32.dll`, `bcrypt.dll`, `Secur32.dll`, `CRYPT32.dll`, `ncrypt.dll`, `WS2_32.dll`). Для arm64 `objdump` может не распознать файл, тогда в окне лаунчера используйте `dumpbin /dependents avcodec-63.dll`.
+Допустимы только соседние библиотеки FFmpeg (`avutil-*.dll`, `swresample-*.dll`) и системные библиотеки Windows (`KERNEL32.dll`, `msvcrt.dll`, `ole32.dll`, `USER32.dll`, `bcrypt.dll`, `Secur32.dll`, `CRYPT32.dll`, `ncrypt.dll`, `WS2_32.dll`). Для arm64 `objdump` может не распознать файл, тогда в окне лаунчера используйте `dumpbin /dependents avcodec-63.dll`.
 
 Флаги, с которыми собрана конкретная DLL, видны так:
 ```bash
@@ -126,7 +125,7 @@ strings avcodec-63.dll | grep -- "--toolchain"
 
 ## Подключение к Audacity
 
-1. Положите `avutil-61.dll`, `avcodec-63.dll` и `avformat-63.dll` в папку, где лежит Audacity (например, `C:\Program Files\Audacity`). Разрядность DLL должна совпадать с разрядностью Audacity: x64-DLL для 64-битной версии, x86 для 32-битной, arm64 для ARM-версии. Для другой версии FFmpeg имена файлов будут другими (см. таблицу выше).
+1. Положите `avutil-61.dll`, `swresample-7.dll`, `avcodec-63.dll` и `avformat-63.dll` в папку, где лежит Audacity (например, `C:\Program Files\Audacity`). Разрядность DLL должна совпадать с разрядностью Audacity: x64-DLL для 64-битной версии, x86 для 32-битной, arm64 для ARM-версии. Для другой версии FFmpeg имена файлов будут другими (см. таблицу выше). Библиотеку `swresample` Audacity сама не загружает (в списке версий в настройках её не будет), но она нужна `avcodec`, поэтому должна лежать рядом.
 2. Запустите Audacity.
 3. Откройте настройки программы, найдите пункт **Libraries / Библиотеки** и проверьте, отображаются ли номера версий библиотек FFmpeg, например: `F(63.16.100),C(63.24.100),U(61.19.100)`. Буквы обозначают библиотеки: `F` — `avformat`, `C` — `avcodec`, `U` — `avutil`. Если номера показаны, FFmpeg подключён.
 
@@ -139,7 +138,8 @@ strings avcodec-63.dll | grep -- "--toolchain"
 | `--toolchain=msvc` | Сборка компилятором MSVC. Исчезает зависимость от `libwinpthread` и рантайма MinGW (в сборке GCC из MSYS2 она остаётся всегда) |
 | `--enable-shared --disable-static` | Собрать DLL, а не статические библиотеки |
 | `--disable-programs --disable-doc` | Не собирать `ffmpeg.exe`/`ffprobe.exe` и документацию |
-| `--disable-avdevice --disable-avfilter --disable-swscale --disable-swresample` | Эти библиотеки Audacity не загружает; официальный плагин FFmpeg для Audacity собран так же (в нём тоже нет `swresample`) |
+| `--disable-avdevice --disable-avfilter --disable-swscale` | Эти библиотеки Audacity не загружает; официальный плагин FFmpeg для Audacity собран так же |
+| (без `--disable-swresample`) | `swresample` оставлена включённой: она нужна нативному декодеру Opus для ресемплинга кадров SILK. Если её отключить, декодер Opus отключается целиком (`CONFIG_OPUS_DECODER=0`) |
 | `--disable-iconv --disable-lzma --disable-zlib --disable-bzlib` | Убирают зависимости от `libiconv`, `liblzma`, `zlib1`, `libbz2` |
 
 Отдельно для архитектур:
@@ -162,10 +162,12 @@ strings avcodec-63.dll | grep -- "--toolchain"
 | `nasm` падает с `Segmentation fault` на x86 | Нужен флаг `--disable-x86asm` (в скрипте уже есть) |
 | arm64: `cl.exe is unable to create an executable file` | Добавьте `--enable-cross-compile` (в скрипте уже есть) |
 | arm64: `GNU assembler not found, install/update gas-preprocessor` | Добавьте `--disable-asm` (в скрипте уже есть) |
+| arm64: `cl.exe is unable to create an executable file`, а в `ffbuild/config.log` в конце `LINK : fatal error LNK1104: не удается открыть файл "LIBCMT.lib"` | Для текущей версии MSVC не установлены инструменты ARM64 (часто после обновления Visual Studio: x64/x86 перешли на новую версию, а ARM64 остался на старой). Признаки: `cl` в окне arm64-лаунчера пишет `for x64`, в `echo "$LIB"` нет путей `...\MSVC\<версия>\lib\arm64`, а в `VC\Tools\MSVC\<версия>\bin\Hostx64` нет папки `arm64`. Решение: в Visual Studio Installer откройте «Изменить», вкладка «Отдельные компоненты», отметьте «Средства сборки MSVC для ARM64/ARM64EC (последняя версия)», примените изменения и запустите лаунчер заново |
+| arm64: нужно временно собрать со старой версией MSVC | В `launchers/mingw64-msvc-arm64.bat` добавьте к вызову `vcvarsall.bat` параметр `-vcvars_ver=<версия>` (например, `-vcvars_ver=14.51`), если у этой версии есть `bin\Hostx64\arm64` и `lib\arm64`. После установки ARM64 для новой версии параметр уберите |
 | `Unknown option "--disable-postproc"` | `libpostproc` удалена из FFmpeg, флаг убрать |
 | `git clone` с `git.ffmpeg.org`: `TLS connect error` | Клонируйте с GitHub-зеркала (адрес выше) |
 | bash ругается на `\r` в скрипте | У файла Windows-окончания строк: `sed -i 's/\r$//' build-ffmpeg.sh` |
-| Audacity «не принимает» библиотеки | Проверьте: все три DLL лежат в папке Audacity; разрядность совпадает с Audacity; версия Audacity поддерживает FFmpeg этой версии; `objdump`/`dumpbin` не показывает лишних зависимостей |
+| Audacity «не принимает» библиотеки | Проверьте: все четыре DLL лежат в папке Audacity; разрядность совпадает с Audacity; версия Audacity поддерживает FFmpeg этой версии; `objdump`/`dumpbin` не показывает лишних зависимостей |
 
 ## Приложение: FFmpeg 8.1 с патчем HE-AAC 960 (DAB+)
 
