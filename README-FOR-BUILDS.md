@@ -12,7 +12,7 @@
 | Версия FFmpeg | avutil | swresample | avcodec | avformat |
 |---|---|---|---|---|
 | 8.1 | `avutil-60.dll` | `swresample-6.dll` | `avcodec-62.dll` | `avformat-62.dll` |
-| 9.0, 9.1 | `avutil-61.dll` | `swresample-7.dll` | `avcodec-63.dll` | `avformat-63.dll` |
+| 9.0-9.1 | `avutil-61.dll` | `swresample-7.dll` | `avcodec-63.dll` | `avformat-63.dll` |
 
 Audacity должна поддерживать ту версию FFmpeg, которую вы собираете (поддержка FFmpeg 9 появилась в alpha-версии Audacity).
 
